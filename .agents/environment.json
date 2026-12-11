@@ -1,0 +1,9 @@
+{
+  "install": "([ -f .env ] || printf 'DATABASE_URL=\"file:./dev.db\"\\n' > .env) && npm install --no-audit --no-fund && npx prisma generate && ([ -f prisma/dev.db ] || (npx prisma db push --skip-generate && npx tsx prisma/seed.ts))",
+  "terminals": [
+    {
+      "name": "Next.js Dev Server",
+      "command": "npm run dev"
+    }
+  ]
+}
