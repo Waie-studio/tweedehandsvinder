@@ -8,7 +8,7 @@ async function ListingsLoader() {
       where: { isActive: true },
       include: { source: true },
       orderBy: { postedAt: "desc" },
-      take: 50,
+      take: 120,
     }),
     prisma.source.findMany({
       where: { isActive: true },

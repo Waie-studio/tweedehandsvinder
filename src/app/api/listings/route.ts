@@ -58,7 +58,7 @@ export async function GET(request: NextRequest) {
       orderBy: {
         postedAt: "desc",
       },
-      take: 100,
+      take: 150,
     }),
     prisma.source.findMany({
       where: { isActive: true },
