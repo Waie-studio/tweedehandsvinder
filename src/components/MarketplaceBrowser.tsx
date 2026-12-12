@@ -11,6 +11,7 @@ import {
   SlidersHorizontal,
   Sparkles,
   Tag,
+  RefreshCw,
 } from "lucide-react";
 import type { ListingItem } from "./ListingsMap";
 
@@ -38,6 +39,8 @@ const CATEGORIES = [
   "Fietsen",
   "Kleding",
   "Huis & Keuken",
+  "Kunst & Decoratie",
+  "Boeken & Media",
   "Speelgoed",
   "Tuin & Klussen",
 ];
@@ -63,9 +66,11 @@ export default function MarketplaceBrowser({
   initialSources: SourceItem[];
 }) {
   const [listings, setListings] = useState<ListingItem[]>(initialListings);
-  const [sources] = useState<SourceItem[]>(initialSources);
+  const [sources, setSources] = useState<SourceItem[]>(initialSources);
   const [viewMode, setViewMode] = useState<"grid" | "map">("grid");
   const [loading, setLoading] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+  const [syncMessage, setSyncMessage] = useState<string | null>(null);
 
   // Filters
   const [q, setQ] = useState("");
@@ -92,6 +97,9 @@ export default function MarketplaceBrowser({
       if (res.ok) {
         const data = await res.json();
         setListings(data.listings);
+        if (Array.isArray(data.sources)) {
+          setSources(data.sources);
+        }
       }
     } finally {
       setLoading(false);
@@ -115,6 +123,33 @@ export default function MarketplaceBrowser({
     setMaxPrice("");
   };
 
+  const handleSyncKringloop = async () => {
+    if (syncing) return;
+    setSyncing(true);
+    setSyncMessage(null);
+    try {
+      const res = await fetch("/api/scrape", { method: "POST" });
+      const data = await res.json();
+      if (!res.ok || !data?.ok) {
+        setSyncMessage(
+          data?.error || "Synchronisatie mislukt. Probeer het opnieuw."
+        );
+        return;
+      }
+      const okSources = Array.isArray(data.results)
+        ? data.results.filter((r: { error?: string; upserted: number }) => !r.error && r.upserted > 0).length
+        : 0;
+      setSyncMessage(
+        `${data.totalUpserted} echte kringloop-zoekertjes gesynchroniseerd uit ${okSources} bronnen.`
+      );
+      await fetchListings();
+    } catch {
+      setSyncMessage("Kon de kringloop-sync niet uitvoeren.");
+    } finally {
+      setSyncing(false);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-zinc-50 text-zinc-900">
       {/* Header */}
@@ -135,8 +170,8 @@ export default function MarketplaceBrowser({
           </div>
 
           {/* Search bar */}
-          <div className="flex flex-1 items-center gap-2 lg:max-w-xl">
-            <div className="relative flex-1">
+          <div className="flex flex-1 flex-wrap items-center gap-2 sm:flex-nowrap lg:max-w-2xl">
+            <div className="relative min-w-0 flex-1">
               <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
               <input
                 type="text"
@@ -146,7 +181,18 @@ export default function MarketplaceBrowser({
                 className="w-full rounded-xl border border-zinc-200 bg-zinc-50 py-2.5 pl-10 pr-4 text-sm outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-500/20"
               />
             </div>
-            <div className="flex rounded-xl border border-zinc-200 bg-zinc-100 p-1">
+            <button
+              type="button"
+              onClick={handleSyncKringloop}
+              disabled={syncing}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100 disabled:opacity-60"
+            >
+              <RefreshCw
+                className={`h-3.5 w-3.5 ${syncing ? "animate-spin" : ""}`}
+              />
+              {syncing ? "Synchroniseren..." : "Live kringloop sync"}
+            </button>
+            <div className="flex shrink-0 rounded-xl border border-zinc-200 bg-zinc-100 p-1">
               <button
                 type="button"
                 onClick={() => setViewMode("grid")}
@@ -316,6 +362,11 @@ export default function MarketplaceBrowser({
 
           {/* Results area */}
           <div className="flex-1 space-y-4">
+            {syncMessage && (
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-medium text-emerald-800">
+                {syncMessage}
+              </div>
+            )}
             <div className="flex items-center justify-between">
               <p className="text-sm text-zinc-600">
                 {loading ? (
@@ -325,7 +376,7 @@ export default function MarketplaceBrowser({
                     <span className="font-semibold text-zinc-900">
                       {listings.length}
                     </span>{" "}
-                    zoekertjes gevonden
+                    {listings.length === 1 ? "zoekertje" : "zoekertjes"} gevonden
                   </>
                 )}
               </p>
